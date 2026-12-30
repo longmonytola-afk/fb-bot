@@ -81,6 +81,27 @@ const SAK_MEDIA = [
 
 const MEDIA_MAP = new Map(SAK_MEDIA.map((m) => [m.filename, m]));
 
+// Track users who already received the Sak media (1 time per user per Page)
+const SENT_USERS_FILE = path.join(__dirname, 'sent_users.json');
+const sentUsers = new Set();
+try {
+  if (fs.existsSync(SENT_USERS_FILE)) {
+    const saved = JSON.parse(fs.readFileSync(SENT_USERS_FILE, 'utf8'));
+    if (Array.isArray(saved)) saved.forEach((k) => sentUsers.add(k));
+  }
+} catch (err) {
+  console.warn('Could not load sent_users.json:', err.message);
+}
+
+function markUserSent(key) {
+  sentUsers.add(key);
+  try {
+    fs.writeFileSync(SENT_USERS_FILE, JSON.stringify([...sentUsers]), 'utf8');
+  } catch (err) {
+    console.warn('Could not save sent_users.json:', err.message);
+  }
+}
+
 function graphPost(apiPath, accessToken, payload) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload);
@@ -134,6 +155,13 @@ async function handleMessage(pageId, page, senderId) {
     console.warn(`[${page.name}] Missing PUBLIC_BASE_URL in .env — cannot build media URLs`);
     return;
   }
+
+  const userKey = `${pageId}:${senderId}`;
+  if (sentUsers.has(userKey)) {
+    console.log(`[${page.name}] Already sent media to ${senderId} — skipping`);
+    return;
+  }
+  markUserSent(userKey);
 
   for (const media of SAK_MEDIA) {
     const url = `${PUBLIC_BASE_URL}/media/${encodeURIComponent(media.filename)}`;
