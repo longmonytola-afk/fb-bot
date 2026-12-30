@@ -135,7 +135,13 @@ async function hasPageAlreadyReplied(pageId, pageToken, senderId) {
     );
     const conv = res.data && res.data[0];
     if (!conv || !conv.messages || !Array.isArray(conv.messages.data)) return false;
-    return conv.messages.data.some((m) => String(m.from?.id) === String(pageId));
+    return conv.messages.data.some(
+      (m) =>
+        String(m.from?.id) === String(pageId) &&
+        m.attachments &&
+        Array.isArray(m.attachments.data) &&
+        m.attachments.data.length > 0
+    );
   } catch (err) {
     console.warn(`[${pageId}] Conversation check failed:`, err.message);
     return false;
