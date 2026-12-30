@@ -102,6 +102,46 @@ function markUserSent(key) {
   }
 }
 
+function graphGet(apiPath, accessToken) {
+  return new Promise((resolve, reject) => {
+    const req = https.request(
+      {
+        hostname: 'graph.facebook.com',
+        path: `/v21.0${apiPath}${apiPath.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(accessToken)}`,
+        method: 'GET',
+      },
+      (res) => {
+        let data = '';
+        res.on('data', (chunk) => (data += chunk));
+        res.on('end', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            resolve(JSON.parse(data || '{}'));
+          } else {
+            reject(new Error(`Graph API ${res.statusCode}: ${data}`));
+          }
+        });
+      }
+    );
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+async function hasPageAlreadyReplied(pageId, pageToken, senderId) {
+  try {
+    const res = await graphGet(
+      `/${pageId}/conversations?user_id=${encodeURIComponent(senderId)}&fields=messages.limit(10){from,attachments}`,
+      pageToken
+    );
+    const conv = res.data && res.data[0];
+    if (!conv || !conv.messages || !Array.isArray(conv.messages.data)) return false;
+    return conv.messages.data.some((m) => String(m.from?.id) === String(pageId));
+  } catch (err) {
+    console.warn(`[${pageId}] Conversation check failed:`, err.message);
+    return false;
+  }
+}
+
 function graphPost(apiPath, accessToken, payload) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(payload);
@@ -161,6 +201,15 @@ async function handleMessage(pageId, page, senderId) {
     console.log(`[${page.name}] Already sent media to ${senderId} — skipping`);
     return;
   }
+
+  // Also check Facebook conversation history (survives Render restarts/redeploys!)
+  const alreadyReplied = await hasPageAlreadyReplied(pageId, page.token, senderId);
+  if (alreadyReplied) {
+    markUserSent(userKey);
+    console.log(`[${page.name}] Already replied to ${senderId} in FB history — skipping`);
+    return;
+  }
+
   markUserSent(userKey);
 
   for (const media of SAK_MEDIA) {
