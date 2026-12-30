@@ -27,16 +27,42 @@ const COMMENT_REPLY_TEXT =
 const SAK_DIR = process.env.SAK_DIR || (fs.existsSync('E:\\Sak') ? 'E:\\Sak' : path.join(__dirname, 'media'));
 
 const PAGE_CONFIG = {
+  // Real Page IDs from Meta Messenger API Settings
+  '1454617944401578': {
+    name: 'Page Ix',
+    token: process.env.PAGE_IX_TOKEN || '',
+  },
+  '1409069695625365': {
+    name: 'Page X',
+    token: process.env.PAGE_X_TOKEN || '',
+  },
+  '1528023730387182': {
+    name: 'Page VIII',
+    token: process.env.PAGE_VIII_TOKEN || '',
+  },
+  '110063264644620': {
+    name: 'Page IV',
+    token: process.env.PAGE_IV_TOKEN || '',
+  },
+  '825753070631802': {
+    name: 'Page VII',
+    token: process.env.PAGE_VII_TOKEN || '',
+  },
+  '353380784525481': {
+    name: 'Page III',
+    token: process.env.PAGE_III_TOKEN || '',
+  },
+  // Legacy profile IDs
   '61596747516377': {
     name: 'Page XIII',
     token: process.env.PAGE_XIII_TOKEN || '',
   },
   '61595793036960': {
-    name: 'Page X',
+    name: 'Page X (profile)',
     token: process.env.PAGE_X_TOKEN || '',
   },
   '61595895220282': {
-    name: 'Page IX',
+    name: 'Page IX (profile)',
     token: process.env.PAGE_IX_TOKEN || '',
   },
   '61561364466354': {
@@ -185,7 +211,10 @@ const server = http.createServer((req, res) => {
       res.end('Not found');
       return;
     }
-    const filePath = path.join(SAK_DIR, media.filename);
+    let filePath = path.join(SAK_DIR, media.filename);
+    if (!fs.existsSync(filePath)) {
+      filePath = path.join(__dirname, media.filename);
+    }
     if (!fs.existsSync(filePath)) {
       res.writeHead(404);
       res.end('File missing');
